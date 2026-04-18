@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HFT Agent Mesh</title>
+
+<style>
+body {
+  margin: 0;
+  background: #0a0a0a;
+  color: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  overflow: hidden;
+}
+
+/* Title */
+.title {
+  position: absolute;
+  top: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.title h1 {
+  font-size: 28px;
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.title p {
+  font-size: 14px;
+  opacity: 0.5;
+}
+
+/* Canvas */
+canvas {
+  display: block;
+}
+
+/* Glow effect */
+</style>
+</head>
+
+<body>
+
+<div class="title">
+  <h1>High Frequency Trading Network</h1>
+  <p>Agents analyzing, executing, learning in parallel</p>
+</div>
+
+<canvas id="mesh"></canvas>
+
+<script>
+const canvas = document.getElementById("mesh");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let nodes = [];
+let connections = [];
+
+/* Create nodes */
+for (let i = 0; i < 120; i++) {
+  nodes.push({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    vx: (Math.random() - 0.5) * 0.5,
+    vy: (Math.random() - 0.5) * 0.5
+  });
+}
+
+/* Animate */
+function draw() {
+  ctx.fillStyle = "rgba(10,10,10,0.25)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  /* Move nodes */
+  nodes.forEach(n => {
+    n.x += n.vx;
+    n.y += n.vy;
+
+    if (n.x < 0 || n.x > canvas.width) n.vx *= -1;
+    if (n.y < 0 || n.y > canvas.height) n.vy *= -1;
+  });
+
+  /* Draw connections */
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      let dx = nodes[i].x - nodes[j].x;
+      let dy = nodes[i].y - nodes[j].y;
+      let dist = Math.sqrt(dx * dx + dy * dy);
+
+      if (dist < 120) {
+        ctx.strokeStyle = "rgba(255,255,255," + (1 - dist / 120) + ")";
+        ctx.lineWidth = 0.5;
+        ctx.beginPath();
+        ctx.moveTo(nodes[i].x, nodes[i].y);
+        ctx.lineTo(nodes[j].x, nodes[j].y);
+        ctx.stroke();
+      }
+    }
+  }
+
+  /* Draw nodes */
+  nodes.forEach(n => {
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, 2, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+  });
+
+  /* Pulse signals */
+  if (Math.random() < 0.08) {
+    let start = nodes[Math.floor(Math.random() * nodes.length)];
+    let end = nodes[Math.floor(Math.random() * nodes.length)];
+
+    animatePulse(start, end);
+  }
+
+  requestAnimationFrame(draw);
+}
+
+/* Pulse animation */
+function animatePulse(start, end) {
+  let progress = 0;
+
+  function pulse() {
+    progress += 0.02;
+
+    let x = start.x + (end.x - start.x) * progress;
+    let y = start.y + (end.y - start.y) * progress;
+
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+
+    if (progress < 1) requestAnimationFrame(pulse);
+  }
+
+  pulse();
+}
+
+draw();
+
+/* Resize */
+window.addEventListener("resize", () => {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+});
+</script>
+
+</body>
+</html>

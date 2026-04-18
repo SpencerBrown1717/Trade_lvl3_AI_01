@@ -1,157 +1,303 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>HFT Agent Mesh</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HFT Agent Mesh</title>
 
-<style>
-body {
-  margin: 0;
-  background: #0a0a0a;
-  color: #fff;
-  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-  overflow: hidden;
-}
+  <style>
+    * {
+      box-sizing: border-box;
+    }
 
-/* Title */
-.title {
-  position: absolute;
-  top: 40px;
-  left: 50%;
-  transform: translateX(-50%);
-  text-align: center;
-}
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #050505;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
 
-.title h1 {
-  font-size: 28px;
-  font-weight: 500;
-  opacity: 0.9;
-}
+    body {
+      position: relative;
+    }
 
-.title p {
-  font-size: 14px;
-  opacity: 0.5;
-}
+    canvas {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
 
-/* Canvas */
-canvas {
-  display: block;
-}
+    .title {
+      position: absolute;
+      top: clamp(28px, 5vw, 54px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(92vw, 900px);
+      text-align: center;
+      z-index: 2;
+      pointer-events: none;
+    }
 
-/* Glow effect */
-</style>
+    .title h1 {
+      margin: 0;
+      font-weight: 500;
+      line-height: 0.95;
+      letter-spacing: -0.04em;
+      font-size: clamp(34px, 6vw, 78px);
+      text-wrap: balance;
+      text-shadow: 0 0 20px rgba(0, 0, 0, 0.55);
+    }
+
+    .title p {
+      margin: 14px 0 0;
+      font-size: clamp(14px, 1.7vw, 24px);
+      line-height: 1.3;
+      color: rgba(255, 255, 255, 0.58);
+      text-shadow: 0 0 14px rgba(0, 0, 0, 0.5);
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      background:
+        radial-gradient(circle at center, transparent 45%, rgba(0,0,0,0.16) 100%),
+        linear-gradient(to bottom, rgba(0,0,0,0.16), transparent 22%, transparent 78%, rgba(0,0,0,0.16));
+    }
+  </style>
 </head>
-
 <body>
+  <div class="title" id="titleBlock">
+    <h1>High Frequency Trading Network</h1>
+    <p>Agents analyzing, executing, learning in parallel</p>
+  </div>
 
-<div class="title">
-  <h1>High Frequency Trading Network</h1>
-  <p>Agents analyzing, executing, learning in parallel</p>
-</div>
+  <canvas id="mesh"></canvas>
+  <div class="vignette"></div>
 
-<canvas id="mesh"></canvas>
+  <script>
+    const canvas = document.getElementById("mesh");
+    const ctx = canvas.getContext("2d");
+    const titleBlock = document.getElementById("titleBlock");
 
-<script>
-const canvas = document.getElementById("mesh");
-const ctx = canvas.getContext("2d");
+    let width = 0;
+    let height = 0;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-canvas.width = window.innerWidth;
-canvas.height = window.innerHeight;
+    let nodes = [];
+    let pulses = [];
 
-let nodes = [];
-let connections = [];
+    function setCanvasSize() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-/* Create nodes */
-for (let i = 0; i < 120; i++) {
-  nodes.push({
-    x: Math.random() * canvas.width,
-    y: Math.random() * canvas.height,
-    vx: (Math.random() - 0.5) * 0.5,
-    vy: (Math.random() - 0.5) * 0.5
-  });
-}
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = width + "px";
+      canvas.style.height = height + "px";
 
-/* Animate */
-function draw() {
-  ctx.fillStyle = "rgba(10,10,10,0.25)";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
 
-  /* Move nodes */
-  nodes.forEach(n => {
-    n.x += n.vx;
-    n.y += n.vy;
+    function getSafeZone() {
+      const rect = titleBlock.getBoundingClientRect();
+      return {
+        x: rect.left - 80,
+        y: rect.top - 50,
+        w: rect.width + 160,
+        h: rect.height + 80
+      };
+    }
 
-    if (n.x < 0 || n.x > canvas.width) n.vx *= -1;
-    if (n.y < 0 || n.y > canvas.height) n.vy *= -1;
-  });
+    function insideSafeZone(x, y, zone) {
+      return (
+        x > zone.x &&
+        x < zone.x + zone.w &&
+        y > zone.y &&
+        y < zone.y + zone.h
+      );
+    }
 
-  /* Draw connections */
-  for (let i = 0; i < nodes.length; i++) {
-    for (let j = i + 1; j < nodes.length; j++) {
-      let dx = nodes[i].x - nodes[j].x;
-      let dy = nodes[i].y - nodes[j].y;
-      let dist = Math.sqrt(dx * dx + dy * dy);
+    function nodeCount() {
+      const area = width * height;
+      return Math.max(70, Math.min(140, Math.floor(area / 18000)));
+    }
 
-      if (dist < 120) {
-        ctx.strokeStyle = "rgba(255,255,255," + (1 - dist / 120) + ")";
-        ctx.lineWidth = 0.5;
-        ctx.beginPath();
-        ctx.moveTo(nodes[i].x, nodes[i].y);
-        ctx.lineTo(nodes[j].x, nodes[j].y);
-        ctx.stroke();
+    function createNodes() {
+      nodes = [];
+      const safeZone = getSafeZone();
+      const count = nodeCount();
+
+      for (let i = 0; i < count; i++) {
+        let x, y;
+        let tries = 0;
+
+        do {
+          x = Math.random() * width;
+          y = Math.random() * height;
+          tries++;
+        } while (insideSafeZone(x, y, safeZone) && tries < 200);
+
+        const speed = 0.16 + Math.random() * 0.28;
+        const angle = Math.random() * Math.PI * 2;
+
+        nodes.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: 1.5 + Math.random() * 1.8
+        });
       }
     }
-  }
 
-  /* Draw nodes */
-  nodes.forEach(n => {
-    ctx.beginPath();
-    ctx.arc(n.x, n.y, 2, 0, Math.PI * 2);
-    ctx.fillStyle = "#ffffff";
-    ctx.fill();
-  });
+    function resizeAll() {
+      setCanvasSize();
+      createNodes();
+    }
 
-  /* Pulse signals */
-  if (Math.random() < 0.08) {
-    let start = nodes[Math.floor(Math.random() * nodes.length)];
-    let end = nodes[Math.floor(Math.random() * nodes.length)];
+    function updateNodes() {
+      const safeZone = getSafeZone();
 
-    animatePulse(start, end);
-  }
+      for (const n of nodes) {
+        n.x += n.vx;
+        n.y += n.vy;
 
-  requestAnimationFrame(draw);
-}
+        if (n.x <= 0 || n.x >= width) n.vx *= -1;
+        if (n.y <= 0 || n.y >= height) n.vy *= -1;
 
-/* Pulse animation */
-function animatePulse(start, end) {
-  let progress = 0;
+        if (insideSafeZone(n.x, n.y, safeZone)) {
+          const centerX = safeZone.x + safeZone.w / 2;
+          const centerY = safeZone.y + safeZone.h / 2;
+          const dx = n.x - centerX;
+          const dy = n.y - centerY;
+          const len = Math.max(1, Math.sqrt(dx * dx + dy * dy));
 
-  function pulse() {
-    progress += 0.02;
+          n.vx += (dx / len) * 0.06;
+          n.vy += (dy / len) * 0.06;
 
-    let x = start.x + (end.x - start.x) * progress;
-    let y = start.y + (end.y - start.y) * progress;
+          const maxSpeed = 0.7;
+          const curSpeed = Math.sqrt(n.vx * n.vx + n.vy * n.vy);
+          if (curSpeed > maxSpeed) {
+            n.vx = (n.vx / curSpeed) * maxSpeed;
+            n.vy = (n.vy / curSpeed) * maxSpeed;
+          }
+        }
+      }
+    }
 
-    ctx.beginPath();
-    ctx.arc(x, y, 3, 0, Math.PI * 2);
-    ctx.fillStyle = "#ffffff";
-    ctx.fill();
+    function drawConnections() {
+      const maxDist = Math.min(160, Math.max(100, width * 0.09));
+      const safeZone = getSafeZone();
 
-    if (progress < 1) requestAnimationFrame(pulse);
-  }
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const a = nodes[i];
+          const b = nodes[j];
 
-  pulse();
-}
+          if (
+            insideSafeZone(a.x, a.y, safeZone) ||
+            insideSafeZone(b.x, b.y, safeZone)
+          ) {
+            continue;
+          }
 
-draw();
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
 
-/* Resize */
-window.addEventListener("resize", () => {
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-});
-</script>
+          if (dist < maxDist) {
+            const alpha = (1 - dist / maxDist) * 0.42;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
+          }
+        }
+      }
+    }
 
+    function drawNodes() {
+      const safeZone = getSafeZone();
+
+      for (const n of nodes) {
+        if (insideSafeZone(n.x, n.y, safeZone)) continue;
+
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.fill();
+      }
+    }
+
+    function spawnPulse() {
+      if (Math.random() > 0.03) return;
+
+      const a = nodes[Math.floor(Math.random() * nodes.length)];
+      const b = nodes[Math.floor(Math.random() * nodes.length)];
+
+      if (!a || !b || a === b) return;
+
+      pulses.push({
+        startX: a.x,
+        startY: a.y,
+        endX: b.x,
+        endY: b.y,
+        progress: 0,
+        speed: 0.012 + Math.random() * 0.02
+      });
+    }
+
+    function updateAndDrawPulses() {
+      const next = [];
+
+      for (const p of pulses) {
+        p.progress += p.speed;
+
+        const x = p.startX + (p.endX - p.startX) * p.progress;
+        const y = p.startY + (p.endY - p.startY) * p.progress;
+
+        ctx.beginPath();
+        ctx.arc(x, y, 2.6, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,255,255,0.95)";
+        ctx.fill();
+
+        if (p.progress < 1) next.push(p);
+      }
+
+      pulses = next;
+    }
+
+    function animate() {
+      ctx.fillStyle = "rgba(5,5,5,0.18)";
+      ctx.fillRect(0, 0, width, height);
+
+      updateNodes();
+      drawConnections();
+      drawNodes();
+      spawnPulse();
+      updateAndDrawPulses();
+
+      requestAnimationFrame(animate);
+    }
+
+    resizeAll();
+    animate();
+
+    let resizeTimeout;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimeout);
+      resizeTimeout = setTimeout(resizeAll, 120);
+    });
+  </script>
 </body>
 </html>
